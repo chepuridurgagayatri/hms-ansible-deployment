@@ -1,0 +1,55 @@
+---
+- name: Deploy HMS frontend and backend using Ansible
+  hosts: all
+  become: yes
+
+  tasks:
+
+    - name: Clone frontend repo
+      git:
+        repo: "https://tinyurl.com/hospitalfrontend"
+        dest: "/opt/hms-frontend"
+
+    - name: Build frontend Docker image
+      docker_image:
+        name: hms-frontend
+        source: build
+        build:
+          path: "/opt/hms-frontend"
+
+    - name: Push frontend image to local registry
+      docker_image:
+        name: hms-frontend
+        tag: latest
+        push: yes
+
+    - name: Clone backend repo
+      git:
+        repo: "https://tinyurl.com/hospitalbackend"
+        dest: "/opt/hms-backend"
+
+    - name: Build backend Docker image
+      docker_image:
+        name: hms-backend
+        source: build
+        build:
+          path: "/opt/hms-backend"
+
+    - name: Push backend image to local registry
+      docker_image:
+        name: hms-backend
+        tag: latest
+        push: yes
+
+    - name: Apply Kubernetes deployment for frontend
+      kubernetes.core.k8s:
+        state: present
+        src: "/opt/hms-frontend/k8s-deployment.yml"
+
+    - name: Run backend container directly via Docker
+      docker_container:
+        name: hms-backend
+        image: hms-backend:latest
+        state: started
+        published_ports:
+          - "8080:8080"
